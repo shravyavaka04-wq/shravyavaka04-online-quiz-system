@@ -80,7 +80,7 @@ pipeline {
         }
         success {
             echo "=========================================================="
-            echo "✅ BUILD SUCCESS: All 17 automated tests passed!"
+            echo "✅ BUILD SUCCESS: All 18 automated tests passed!"
             echo "   Online Quiz System is validated and ready for release."
             echo "=========================================================="
         }
