@@ -30,9 +30,13 @@ const App = {
         btn.classList.add("active");
 
         const target = btn.getAttribute("data-tab");
-        document.getElementById("studentLoginForm").style.display = target === "student-login" ? "block" : "none";
-        document.getElementById("studentRegisterForm").style.display = target === "student-register" ? "block" : "none";
-        document.getElementById("adminLoginForm").style.display = target === "admin-login" ? "block" : "none";
+        const studentLoginForm = document.getElementById("studentLoginForm");
+        const studentRegisterForm = document.getElementById("studentRegisterForm");
+        const adminLoginForm = document.getElementById("adminLoginForm");
+
+        if (studentLoginForm) studentLoginForm.style.display = target === "student-login" ? "block" : "none";
+        if (studentRegisterForm) studentRegisterForm.style.display = target === "student-register" ? "block" : "none";
+        if (adminLoginForm) adminLoginForm.style.display = target === "admin-login" ? "block" : "none";
       });
     });
 
@@ -41,14 +45,14 @@ const App = {
     if (formStudentLogin) {
       formStudentLogin.addEventListener("submit", async e => {
         e.preventDefault();
-        const email = document.getElementById("studentLoginEmail").value;
-        const password = document.getElementById("studentLoginPassword").value;
+        const email = document.getElementById("studentLoginEmail").value.trim();
+        const password = document.getElementById("studentLoginPassword").value.trim();
         const res = await Auth.login(email, password);
         if (res.success) {
           this.updateHeaderUser();
           this.showView("lobby");
         } else {
-          this.showAlert("authAlert", res.error, "danger");
+          this.showAlert("authAlert", res.error || "Login failed.", "danger");
         }
       });
     }
@@ -58,17 +62,17 @@ const App = {
     if (formStudentReg) {
       formStudentReg.addEventListener("submit", async e => {
         e.preventDefault();
-        const name = document.getElementById("regName").value;
-        const email = document.getElementById("regEmail").value;
-        const password = document.getElementById("regPassword").value;
-        const confirmPassword = document.getElementById("regConfirmPassword").value;
+        const name = document.getElementById("regName").value.trim();
+        const email = document.getElementById("regEmail").value.trim();
+        const password = document.getElementById("regPassword").value.trim();
+        const confirmPassword = document.getElementById("regConfirmPassword").value.trim();
 
         const res = await Auth.register({ name, email, password, confirmPassword, role: "student" });
         if (res.success) {
           this.updateHeaderUser();
           this.showView("lobby");
         } else {
-          this.showAlert("authAlert", res.error, "danger");
+          this.showAlert("authAlert", res.error || "Registration failed.", "danger");
         }
       });
     }
@@ -78,16 +82,16 @@ const App = {
     if (formAdminLogin) {
       formAdminLogin.addEventListener("submit", async e => {
         e.preventDefault();
-        const email = document.getElementById("adminLoginEmail").value;
-        const password = document.getElementById("adminLoginPassword").value;
+        const email = document.getElementById("adminLoginEmail").value.trim();
+        const password = document.getElementById("adminLoginPassword").value.trim();
         const res = await Auth.login(email, password);
         if (res.success && Auth.isAdmin()) {
           this.updateHeaderUser();
           this.showView("admin");
         } else if (res.success) {
-          this.showAlert("authAlert", "This account does not have Admin privileges.", "danger");
+          this.showAlert("authAlert", "This account does not have Admin privileges. Please use an Admin account.", "danger");
         } else {
-          this.showAlert("authAlert", res.error, "danger");
+          this.showAlert("authAlert", res.error || "Invalid admin credentials.", "danger");
         }
       });
     }
@@ -114,6 +118,17 @@ const App = {
       target.classList.add("active");
     }
 
+    const btnNavLobby = document.getElementById("btnNavLobby");
+    const btnNavAdmin = document.getElementById("btnNavAdmin");
+
+    if (btnNavLobby) {
+      btnNavLobby.style.display = (viewName === "admin" || viewName === "result" || viewName === "quiz") ? "inline-flex" : "none";
+    }
+
+    if (btnNavAdmin) {
+      btnNavAdmin.style.display = (Auth.isAdmin() && viewName !== "admin") ? "inline-flex" : "none";
+    }
+
     if (viewName === "admin") {
       Admin.init();
     }
@@ -126,25 +141,31 @@ const App = {
     const roleBadge = document.getElementById("headerRoleBadge");
     const logoutBtn = document.getElementById("btnLogout");
     const navAdminBtn = document.getElementById("btnNavAdmin");
+    const navLobbyBtn = document.getElementById("btnNavLobby");
 
     if (user) {
-      pill.style.display = "flex";
-      logoutBtn.style.display = "inline-flex";
-      nameElem.innerText = user.name || user.email;
+      if (pill) pill.style.display = "flex";
+      if (logoutBtn) logoutBtn.style.display = "inline-flex";
+      if (nameElem) nameElem.innerText = user.name || user.email;
 
       if (user.role === "admin") {
-        roleBadge.innerText = "ADMIN";
-        roleBadge.className = "user-role-badge role-admin";
+        if (roleBadge) {
+          roleBadge.innerText = "ADMIN";
+          roleBadge.className = "user-role-badge role-admin";
+        }
         if (navAdminBtn) navAdminBtn.style.display = "inline-flex";
       } else {
-        roleBadge.innerText = "STUDENT";
-        roleBadge.className = "user-role-badge role-student";
+        if (roleBadge) {
+          roleBadge.innerText = "STUDENT";
+          roleBadge.className = "user-role-badge role-student";
+        }
         if (navAdminBtn) navAdminBtn.style.display = "none";
       }
     } else {
-      pill.style.display = "none";
-      logoutBtn.style.display = "none";
+      if (pill) pill.style.display = "none";
+      if (logoutBtn) logoutBtn.style.display = "none";
       if (navAdminBtn) navAdminBtn.style.display = "none";
+      if (navLobbyBtn) navLobbyBtn.style.display = "none";
     }
   },
 
@@ -155,25 +176,32 @@ const App = {
     container.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
     setTimeout(() => {
       container.innerHTML = "";
-    }, 4500);
+    }, 5000);
   },
 
-  quickLoginStudent() {
-    document.querySelector('[data-tab="student-login"]').click();
-    document.getElementById("studentLoginEmail").value = "student@quiz.com";
-    document.getElementById("studentLoginPassword").value = "password123";
-    document.getElementById("studentLoginForm").dispatchEvent(new Event("submit"));
+  async quickLoginStudent() {
+    const res = await Auth.login("student@quiz.com", "password123");
+    if (res.success) {
+      this.updateHeaderUser();
+      this.showView("lobby");
+    } else {
+      this.showAlert("authAlert", res.error, "danger");
+    }
   },
 
-  quickLoginAdmin() {
-    document.querySelector('[data-tab="admin-login"]').click();
-    document.getElementById("adminLoginEmail").value = "admin@quiz.com";
-    document.getElementById("adminLoginPassword").value = "adminpassword";
-    document.getElementById("adminLoginForm").dispatchEvent(new Event("submit"));
+  async quickLoginAdmin() {
+    const res = await Auth.login("admin@quiz.com", "adminpassword");
+    if (res.success) {
+      this.updateHeaderUser();
+      this.showView("admin");
+    } else {
+      this.showAlert("authAlert", res.error, "danger");
+    }
   },
 
   async startQuizFlow() {
-    const category = document.getElementById("lobbyCategorySelect").value;
+    const selectElem = document.getElementById("lobbyCategorySelect");
+    const category = selectElem ? selectElem.value : "All";
     await Quiz.loadQuestions(category);
     this.showView("quiz");
     Quiz.start(category);
