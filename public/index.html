@@ -125,55 +125,34 @@
     <!-- ==================== VIEW 2: QUIZ LOBBY ==================== -->
     <section id="view-lobby" class="view-section">
       <div class="lobby-hero">
-        <h2>Online Assessment Portal</h2>
-        <p>Demonstrate automated evaluation, real-time timer countdown, and instant score reports.</p>
+        <h2>Computer Science Assessment Portal</h2>
+        <p>Select a specific Computer Science topic or search to start your timed multiple-choice quiz.</p>
       </div>
 
-      <div class="info-cards-grid">
-        <div class="info-card">
-          <div class="info-card-icon icon-blue">⏱️</div>
-          <div class="info-card-text">
-            <h4>Time Allowed</h4>
-            <p>5 Minutes</p>
-          </div>
-        </div>
-        <div class="info-card">
-          <div class="info-card-icon icon-green">📝</div>
-          <div class="info-card-text">
-            <h4>Format</h4>
-            <p>Multiple Choice</p>
-          </div>
-        </div>
-        <div class="info-card">
-          <div class="info-card-icon icon-orange">🎯</div>
-          <div class="info-card-text">
-            <h4>Passing Mark</h4>
-            <p>60% Score</p>
-          </div>
-        </div>
-        <div class="info-card">
-          <div class="info-card-icon icon-purple">🤖</div>
-          <div class="info-card-text">
-            <h4>Scoring</h4>
-            <p>Instant Auto-Grade</p>
-          </div>
+      <!-- Topic Search & Filter Bar -->
+      <div class="topic-search-wrapper">
+        <input
+          type="text"
+          id="topicSearchInput"
+          class="form-input search-input-lg"
+          placeholder="🔍 Search topics or subjects (e.g., Operating Systems, DevOps, DBMS, Networks, Data Structures, Web)..."
+          oninput="App.filterTopicCards(this.value)"
+        />
+
+        <div class="topic-chips-bar">
+          <button type="button" class="topic-chip active" onclick="App.filterByChip('All', this)">All CS Topics</button>
+          <button type="button" class="topic-chip" onclick="App.filterByChip('DevOps', this)">⚡ DevOps & CI/CD</button>
+          <button type="button" class="topic-chip" onclick="App.filterByChip('DBMS', this)">💾 Database (DBMS)</button>
+          <button type="button" class="topic-chip" onclick="App.filterByChip('Operating Systems', this)">💻 Operating Systems</button>
+          <button type="button" class="topic-chip" onclick="App.filterByChip('Computer Networks', this)">🌐 Computer Networks</button>
+          <button type="button" class="topic-chip" onclick="App.filterByChip('Data Structures', this)">🌲 Data Structures</button>
+          <button type="button" class="topic-chip" onclick="App.filterByChip('Web Development', this)">⚡ Web & JavaScript</button>
         </div>
       </div>
 
-      <div class="card" style="max-width: 600px; margin: 0 auto; text-align: center;">
-        <h3 style="margin-bottom: 1rem;">Ready to Begin?</h3>
-        <div class="form-group" style="text-align: left; margin-bottom: 1.5rem;">
-          <label class="form-label" for="lobbyCategorySelect">Select Topic Area:</label>
-          <select id="lobbyCategorySelect" class="form-select">
-            <option value="All">All Categories (DevOps, DBMS, JavaScript, Web)</option>
-            <option value="DevOps">DevOps & CI/CD</option>
-            <option value="JavaScript">JavaScript & Web</option>
-            <option value="DBMS">Database Systems (DBMS)</option>
-          </select>
-        </div>
-        <button class="btn btn-primary btn-lg" style="width: 100%;" onclick="App.startQuizFlow()">
-          🚀 Start Assessment Now
-        </button>
+      <!-- Topic Quiz Cards Grid -->
+      <div id="topicCardsContainer" class="topic-cards-grid">
+        <!-- Rendered dynamically via App.renderTopicCards() -->
       </div>
     </section>
 
@@ -335,6 +314,27 @@
             <p id="adminStatPassRate">0%</p>
           </div>
         </div>
+      </div>
+
+      <!-- Admin Search & Filter Controls -->
+      <div style="display: flex; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
+        <input
+          type="text"
+          id="adminSearchInput"
+          class="form-input"
+          style="flex: 1; min-width: 240px;"
+          placeholder="🔍 Search question statements, options, or explanations..."
+          oninput="Admin.filterQuestions(this.value)"
+        />
+        <select id="adminCategoryFilter" class="form-select" style="width: 240px;" onchange="Admin.filterByCategory(this.value)">
+          <option value="All">All Categories (32+ Questions)</option>
+          <option value="DevOps">DevOps & CI/CD</option>
+          <option value="DBMS">Database (DBMS)</option>
+          <option value="Operating Systems">Operating Systems</option>
+          <option value="Computer Networks">Computer Networks</option>
+          <option value="Data Structures">Data Structures</option>
+          <option value="Web Development">Web Development</option>
+        </select>
       </div>
 
       <!-- Questions Table -->

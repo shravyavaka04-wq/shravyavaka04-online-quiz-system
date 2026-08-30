@@ -25,11 +25,20 @@ class QuizEngine {
    * Sanitizes questions for students by hiding correct answers & explanations
    */
   getStudentQuestions(options = {}) {
-    const { category, limit, shuffle = false } = options;
+    const { category, limit, shuffle = false, search = "" } = options;
     let pool = [...this.questions];
 
     if (category && category !== "All") {
       pool = pool.filter(q => q.category.toLowerCase() === category.toLowerCase());
+    }
+
+    if (search && typeof search === "string" && search.trim().length > 0) {
+      const qLower = search.trim().toLowerCase();
+      pool = pool.filter(q =>
+        q.question.toLowerCase().includes(qLower) ||
+        q.category.toLowerCase().includes(qLower) ||
+        (q.options && q.options.some(opt => opt.toLowerCase().includes(qLower)))
+      );
     }
 
     if (shuffle) {

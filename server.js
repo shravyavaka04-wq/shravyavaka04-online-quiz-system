@@ -133,13 +133,15 @@ const server = http.createServer(async (req, res) => {
     // Quiz Routes
     if (pathname === "/api/quiz/questions" && method === "GET") {
       const category = parsedUrl.searchParams.get("category");
+      const search = parsedUrl.searchParams.get("search") || "";
       const limit = parsedUrl.searchParams.get("limit") ? Number(parsedUrl.searchParams.get("limit")) : null;
       const shuffle = parsedUrl.searchParams.get("shuffle") === "true";
-      const questions = quizEngine.getStudentQuestions({ category, limit, shuffle });
+      const questions = quizEngine.getStudentQuestions({ category, limit, shuffle, search });
+      const durationSeconds = Math.max(120, questions.length * 60); // 1 minute per question or min 2 mins
       return sendJson(res, 200, {
         success: true,
         count: questions.length,
-        durationSeconds: quizEngine.defaultDurationSeconds,
+        durationSeconds,
         questions
       });
     }

@@ -5,6 +5,8 @@
 const Admin = {
   questions: [],
   editingId: null,
+  searchQuery: "",
+  categoryFilter: "All",
 
   async init() {
     await this.loadStats();
@@ -40,19 +42,48 @@ const Admin = {
     }
   },
 
+  filterQuestions(query) {
+    this.searchQuery = query ? query.trim().toLowerCase() : "";
+    this.renderQuestionsTable();
+  },
+
+  filterByCategory(cat) {
+    this.categoryFilter = cat || "All";
+    this.renderQuestionsTable();
+  },
+
   renderQuestionsTable() {
     const tbody = document.getElementById("adminQuestionsTbody");
     if (!tbody) return;
 
     tbody.innerHTML = "";
-    if (this.questions.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 2rem;">No questions found. Click "Add Question" to create one.</td></tr>`;
+
+    const filtered = this.questions.filter(q => {
+      const matchCat = this.categoryFilter === "All" || q.category.toLowerCase() === this.categoryFilter.toLowerCase();
+      if (!matchCat) return false;
+
+      if (!this.searchQuery) return true;
+      const qText = (q.question || "").toLowerCase();
+      const catText = (q.category || "").toLowerCase();
+      const explText = (q.explanation || "").toLowerCase();
+      const optionsText = (q.options || []).join(" ").toLowerCase();
+
+      return (
+        qText.includes(this.searchQuery) ||
+        catText.includes(this.searchQuery) ||
+        explText.includes(this.searchQuery) ||
+        optionsText.includes(this.searchQuery)
+      );
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 2.5rem; color: var(--slate-600);">No questions match your filter.</td></tr>`;
       return;
     }
 
     const optionLetters = ["A", "B", "C", "D", "E", "F"];
 
-    this.questions.forEach(q => {
+    filtered.forEach(q => {
       const tr = document.createElement("tr");
       const correctText = q.options[q.correctAnswer] || `Option ${q.correctAnswer + 1}`;
       const correctLabel = optionLetters[q.correctAnswer] || q.correctAnswer;
@@ -61,7 +92,7 @@ const Admin = {
         <td><strong>#${q.id}</strong></td>
         <td>
           <div style="font-weight: 600;">${q.question}</div>
-          <small style="color: var(--slate-600);">${q.options.length} options provided</small>
+          <small style="color: var(--slate-600);">${q.options.length} options • 💡 ${q.explanation ? q.explanation.substring(0, 75) + "..." : "No explanation"}</small>
         </td>
         <td><span class="question-badge">${q.category || "General"}</span></td>
         <td><span class="ci-badge">${q.difficulty || "Medium"}</span></td>

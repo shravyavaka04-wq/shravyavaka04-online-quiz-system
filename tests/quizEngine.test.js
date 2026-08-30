@@ -134,3 +134,17 @@ test("QuizEngine - Unattempted Questions and Leaderboard Ranking", () => {
   assert.strictEqual(leaderboard[0].student.name, "Perfect Student", "Highest percentage ranks first");
   assert.strictEqual(leaderboard[1].student.name, "Speedy Student");
 });
+
+test("QuizEngine - Category and Search Filtering", () => {
+  const engine = new QuizEngine(SAMPLE_QUESTIONS);
+
+  // Filter by category
+  const devopsQuestions = engine.getStudentQuestions({ category: "DevOps" });
+  assert.strictEqual(devopsQuestions.length, 2);
+  assert.strictEqual(devopsQuestions.every(q => q.category === "DevOps"), true);
+
+  // Search by keyword
+  const searchResults = engine.getStudentQuestions({ search: "Docker" });
+  assert.strictEqual(searchResults.length, 1);
+  assert.strictEqual(searchResults[0].id, 102);
+});
