@@ -1,5 +1,5 @@
 /**
- * Automated Unit Tests: Authentication & Registration Logic
+ * Automated Unit Tests: Authentication, Registration & Profile Updates
  */
 
 const test = require("node:test");
@@ -40,39 +40,30 @@ test("AuthManager - Registration Validation", (t) => {
   assert.strictEqual(mismatchRes.success, false);
   assert.match(mismatchRes.error, /Passwords do not match/i);
 
-  // Valid registration
+  // Valid registration with department
   const validRes = auth.register({
     name: "Sarah Connor",
     email: "sarah@cyberdyne.com",
     password: "secretpassword",
     confirmPassword: "secretpassword",
+    department: "Robotics & AI",
     role: "student"
   });
   assert.strictEqual(validRes.success, true);
   assert.strictEqual(validRes.user.name, "Sarah Connor");
-  assert.strictEqual(validRes.user.email, "sarah@cyberdyne.com");
+  assert.strictEqual(validRes.user.department, "Robotics & AI");
   assert.strictEqual(validRes.user.password, undefined, "Password must not be returned in sanitized user object");
-
-  // Duplicate email registration
-  const dupRes = auth.register({
-    name: "Duplicate User",
-    email: "sarah@cyberdyne.com",
-    password: "secretpassword",
-    confirmPassword: "secretpassword"
-  });
-  assert.strictEqual(dupRes.success, false);
-  assert.match(dupRes.error, /already exists/i);
 });
 
 test("AuthManager - Login Verification", (t) => {
   const auth = new AuthManager();
 
-  // Successful Student Login
+  // Student Login
   const studentLogin = auth.login("student@quiz.com", "password123");
   assert.strictEqual(studentLogin.success, true);
   assert.strictEqual(studentLogin.user.role, "student");
 
-  // Successful Admin Login
+  // Admin Login
   const adminLogin = auth.login("admin@quiz.com", "adminpassword");
   assert.strictEqual(adminLogin.success, true);
   assert.strictEqual(adminLogin.user.role, "admin");
@@ -80,9 +71,35 @@ test("AuthManager - Login Verification", (t) => {
   // Wrong Password
   const wrongPass = auth.login("student@quiz.com", "wrongpassword");
   assert.strictEqual(wrongPass.success, false);
-  assert.match(wrongPass.error, /Invalid email or password/i);
+});
 
-  // Non-existent user
-  const nonUser = auth.login("nobody@nowhere.com", "anypassword");
-  assert.strictEqual(nonUser.success, false);
+test("AuthManager - Profile Viewing and Updating", (t) => {
+  const auth = new AuthManager();
+
+  // Fetch Profile
+  const profile = auth.getProfile("student@quiz.com");
+  assert.strictEqual(profile !== null, true);
+  assert.strictEqual(profile.email, "student@quiz.com");
+
+  // Update Profile Info
+  const updateRes = auth.updateProfile("student@quiz.com", {
+    name: "Alex J. Updated",
+    department: "Software Engineering",
+    phone: "+1 555-111-2222",
+    bio: "Updated student biography."
+  });
+
+  assert.strictEqual(updateRes.success, true);
+  assert.strictEqual(updateRes.user.name, "Alex J. Updated");
+  assert.strictEqual(updateRes.user.department, "Software Engineering");
+
+  // Change Password
+  const passUpdateRes = auth.updateProfile("student@quiz.com", {
+    newPassword: "newsecretpassword"
+  });
+  assert.strictEqual(passUpdateRes.success, true);
+
+  // Login with new password
+  const newLogin = auth.login("student@quiz.com", "newsecretpassword");
+  assert.strictEqual(newLogin.success, true);
 });

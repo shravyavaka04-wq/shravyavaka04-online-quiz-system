@@ -15,14 +15,20 @@ class AuthManager {
       email: "student@quiz.com",
       password: "password123",
       role: "student",
-      studentId: "STU-1001"
+      studentId: "STU-1001",
+      department: "Computer Science & Engineering",
+      phone: "+1 (555) 234-5678",
+      bio: "Aspiring software engineer interested in Cloud and DevOps pipelines."
     });
 
     this.register({
       name: "Dr. Eleanor Vance",
       email: "admin@quiz.com",
       password: "adminpassword",
-      role: "admin"
+      role: "admin",
+      department: "Computer Science Faculty",
+      phone: "+1 (555) 987-6543",
+      bio: "Course Instructor & System Administrator."
     });
   }
 
@@ -86,6 +92,9 @@ class AuthManager {
       password: userData.password,
       role: userData.role === "admin" ? "admin" : "student",
       studentId: userData.studentId || `STU-${Math.floor(1000 + Math.random() * 9000)}`,
+      department: userData.department || "Computer Science",
+      phone: userData.phone || "",
+      bio: userData.bio || "Student enrolled in Online Assessment Portal.",
       createdAt: new Date().toISOString()
     };
 
@@ -135,6 +144,62 @@ class AuthManager {
     };
   }
 
+  getProfile(email) {
+    if (!email) return null;
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = this.users.get(normalizedEmail);
+    return user ? this.sanitizeUser(user) : null;
+  }
+
+  updateProfile(email, profileData) {
+    if (!email) {
+      return { success: false, error: "User email is required." };
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = this.users.get(normalizedEmail);
+
+    if (!user) {
+      return { success: false, error: "User not found." };
+    }
+
+    if (profileData.name && profileData.name.trim().length >= 2) {
+      user.name = profileData.name.trim();
+    }
+
+    if (profileData.department !== undefined) {
+      user.department = profileData.department.trim();
+    }
+
+    if (profileData.phone !== undefined) {
+      user.phone = profileData.phone.trim();
+    }
+
+    if (profileData.bio !== undefined) {
+      user.bio = profileData.bio.trim();
+    }
+
+    if (profileData.studentId !== undefined && profileData.studentId.trim()) {
+      user.studentId = profileData.studentId.trim();
+    }
+
+    // Password change
+    if (profileData.newPassword) {
+      if (profileData.newPassword.length < 6) {
+        return { success: false, error: "New password must be at least 6 characters." };
+      }
+      user.password = profileData.newPassword;
+    }
+
+    this.users.set(normalizedEmail, user);
+
+    return {
+      success: true,
+      message: "Profile updated successfully!",
+      user: this.sanitizeUser(user)
+    };
+  }
+
   sanitizeUser(user) {
     if (!user) return null;
     const { password, ...safeUser } = user;
@@ -143,6 +208,14 @@ class AuthManager {
 
   getUserCount() {
     return this.users.size;
+  }
+
+  getStudentCount() {
+    let count = 0;
+    for (const u of this.users.values()) {
+      if (u.role === "student") count++;
+    }
+    return count;
   }
 
   reset() {

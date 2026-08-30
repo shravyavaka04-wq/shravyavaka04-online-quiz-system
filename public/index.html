@@ -11,27 +11,34 @@
   <!-- Header -->
   <header class="app-header">
     <div class="brand-container">
-      <div class="brand-icon">🎓</div>
+      <div class="brand-icon" style="cursor: pointer;" onclick="App.showView('lobby')">🎓</div>
       <div>
-        <div class="brand-title">
+        <div class="brand-title" style="cursor: pointer;" onclick="App.showView('lobby')">
           Online Quiz System
           <span class="ci-badge">⚡ Jenkins CI Ready</span>
         </div>
       </div>
     </div>
 
+    <!-- Navigation Menu (Logged In) -->
     <div class="header-actions">
+      <div id="studentNavGroup" class="nav-links-group" style="display: none;">
+        <button class="header-nav-btn active" data-nav-view="lobby" onclick="App.showView('lobby')">🏠 Quizzes</button>
+        <button class="header-nav-btn" data-nav-view="history" onclick="App.showView('history')">📜 My History</button>
+        <button class="header-nav-btn" data-nav-view="leaderboard" onclick="App.showView('leaderboard')">🏆 Leaderboard</button>
+        <button class="header-nav-btn" data-nav-view="profile" onclick="App.showView('profile')">👤 Profile</button>
+      </div>
+
       <button id="btnNavAdmin" class="btn btn-sm btn-purple" style="display: none;" onclick="App.showView('admin')">
         ⚙️ Admin Panel
       </button>
-      <button id="btnNavLobby" class="btn btn-sm btn-secondary" style="display: none;" onclick="App.showView('lobby')">
-        🏠 Quiz Lobby
-      </button>
-      <div id="headerUserPill" class="user-profile-pill" style="display: none;">
+
+      <div id="headerUserPill" class="user-profile-pill" style="display: none;" onclick="App.showView('profile')" title="View Profile">
         <span>👤</span>
         <span id="headerUserName" style="font-weight: 600; font-size: 0.9rem;">Student</span>
         <span id="headerRoleBadge" class="user-role-badge role-student">STUDENT</span>
       </div>
+
       <button id="btnLogout" class="btn btn-sm btn-secondary" style="display: none;">Logout</button>
     </div>
   </header>
@@ -76,6 +83,10 @@
             <div class="form-group">
               <label class="form-label" for="regEmail">Email Address</label>
               <input type="email" id="regEmail" class="form-input" placeholder="alex@example.com" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="regDept">Department / Major</label>
+              <input type="text" id="regDept" class="form-input" placeholder="Computer Science & Engineering" />
             </div>
             <div class="form-group">
               <label class="form-label" for="regPassword">Password</label>
@@ -126,33 +137,50 @@
     <section id="view-lobby" class="view-section">
       <div class="lobby-hero">
         <h2>Computer Science Assessment Portal</h2>
-        <p>Select a specific Computer Science topic or search to start your timed multiple-choice quiz.</p>
+        <p>Explore categorized quizzes across Java, Python, DBMS, Operating Systems, Networks, DSA, and DevOps with customizable difficulty.</p>
       </div>
 
-      <!-- Topic Search & Filter Bar -->
+      <!-- Search & Filter Controls -->
       <div class="topic-search-wrapper">
         <input
           type="text"
-          id="topicSearchInput"
+          id="quizSearchInput"
           class="form-input search-input-lg"
-          placeholder="🔍 Search topics or subjects (e.g., Operating Systems, DevOps, DBMS, Networks, Data Structures, Web)..."
-          oninput="App.filterTopicCards(this.value)"
+          placeholder="🔍 Search quizzes by topic, keyword, or concept (e.g. Python, Deadlock, B+ Tree, Docker, Arrays)..."
+          oninput="App.filterSearch(this.value)"
         />
 
-        <div class="topic-chips-bar">
-          <button type="button" class="topic-chip active" onclick="App.filterByChip('All', this)">All CS Topics</button>
-          <button type="button" class="topic-chip" onclick="App.filterByChip('DevOps', this)">⚡ DevOps & CI/CD</button>
-          <button type="button" class="topic-chip" onclick="App.filterByChip('DBMS', this)">💾 Database (DBMS)</button>
-          <button type="button" class="topic-chip" onclick="App.filterByChip('Operating Systems', this)">💻 Operating Systems</button>
-          <button type="button" class="topic-chip" onclick="App.filterByChip('Computer Networks', this)">🌐 Computer Networks</button>
-          <button type="button" class="topic-chip" onclick="App.filterByChip('Data Structures', this)">🌲 Data Structures</button>
-          <button type="button" class="topic-chip" onclick="App.filterByChip('Web Development', this)">⚡ Web & JavaScript</button>
+        <!-- Category Filters -->
+        <div style="margin-top: 1rem;">
+          <small style="font-weight: 700; color: var(--slate-600); text-transform: uppercase;">Filter by Category:</small>
+          <div class="topic-chips-bar" style="margin-top: 0.4rem;">
+            <button type="button" class="category-chip topic-chip active" onclick="App.filterCategory('All', this)">🌟 All Topics</button>
+            <button type="button" class="category-chip topic-chip" onclick="App.filterCategory('Java', this)">☕ Java</button>
+            <button type="button" class="category-chip topic-chip" onclick="App.filterCategory('Python', this)">🐍 Python</button>
+            <button type="button" class="category-chip topic-chip" onclick="App.filterCategory('DBMS', this)">💾 DBMS</button>
+            <button type="button" class="category-chip topic-chip" onclick="App.filterCategory('Operating Systems', this)">💻 Operating Systems</button>
+            <button type="button" class="category-chip topic-chip" onclick="App.filterCategory('Computer Networks', this)">🌐 Networks</button>
+            <button type="button" class="category-chip topic-chip" onclick="App.filterCategory('Data Structures', this)">🌲 Data Structures</button>
+            <button type="button" class="category-chip topic-chip" onclick="App.filterCategory('DevOps', this)">⚡ DevOps</button>
+            <button type="button" class="category-chip topic-chip" onclick="App.filterCategory('Web Development', this)">🌐 Web Dev</button>
+          </div>
+        </div>
+
+        <!-- Difficulty Filters -->
+        <div style="margin-top: 0.85rem;">
+          <small style="font-weight: 700; color: var(--slate-600); text-transform: uppercase;">Difficulty Level:</small>
+          <div class="topic-chips-bar" style="margin-top: 0.4rem;">
+            <button type="button" class="diff-chip topic-chip active" onclick="App.filterDifficulty('All', this)">🎯 All Difficulties</button>
+            <button type="button" class="diff-chip topic-chip" onclick="App.filterDifficulty('Easy', this)">🟢 Easy</button>
+            <button type="button" class="diff-chip topic-chip" onclick="App.filterDifficulty('Medium', this)">🟡 Medium</button>
+            <button type="button" class="diff-chip topic-chip" onclick="App.filterDifficulty('Hard', this)">🔴 Hard</button>
+          </div>
         </div>
       </div>
 
-      <!-- Topic Quiz Cards Grid -->
-      <div id="topicCardsContainer" class="topic-cards-grid">
-        <!-- Rendered dynamically via App.renderTopicCards() -->
+      <!-- Quizzes Grid -->
+      <div id="quizzesGridContainer" class="topic-cards-grid">
+        <!-- Rendered dynamically -->
       </div>
     </section>
 
@@ -160,8 +188,11 @@
     <section id="view-quiz" class="view-section">
       <div class="quiz-top-bar">
         <div>
-          <span id="quizQuestionCounter" style="font-weight: 700; font-size: 1.1rem; color: var(--slate-800);">Question 1 of 10</span>
-          <span id="quizCategoryBadge" class="question-badge" style="margin-left: 0.75rem;">DevOps</span>
+          <span id="activeQuizHeaderTitle" style="font-size: 1.1rem; font-weight: 700; color: var(--slate-800); display: block;">Computer Science Quiz</span>
+          <div style="margin-top: 0.2rem;">
+            <span id="quizQuestionCounter" style="font-weight: 600; font-size: 0.9rem; color: var(--slate-600);">Question 1 of 10</span>
+            <span id="quizCategoryBadge" class="question-badge" style="margin-left: 0.5rem;">Java • Medium</span>
+          </div>
         </div>
         <div id="quizTimer" class="timer-box">
           ⏱️ <span>05:00</span>
@@ -176,7 +207,7 @@
               Loading question...
             </div>
             <div class="options-list" id="quizOptionsList">
-              <!-- Options rendered dynamically -->
+              <!-- Options rendered dynamically with shuffling -->
             </div>
           </div>
 
@@ -187,7 +218,7 @@
             </div>
             <div style="display: flex; gap: 0.75rem;">
               <button id="btnQuizNext" class="btn btn-primary" onclick="Quiz.nextQuestion()">Next Question →</button>
-              <button class="btn btn-danger" onclick="App.showSubmitConfirmation()">Submit Quiz</button>
+              <button class="btn btn-danger" onclick="App.showSubmitConfirmation()">Finish & Submit</button>
             </div>
           </div>
         </div>
@@ -230,8 +261,8 @@
         <div id="resultStatusBadge" class="result-status-badge badge-success">
           Passed (Grade: A)
         </div>
-        <h2 style="font-size: 1.75rem; margin-bottom: 0.5rem;">Assessment Complete!</h2>
-        <p style="color: var(--slate-600);">Here is the automated breakdown of your score and answer evaluations.</p>
+        <h2 id="resultQuizTitleText" style="font-size: 1.75rem; margin-bottom: 0.5rem;">Assessment Complete!</h2>
+        <p style="color: var(--slate-600);">Here is the automated breakdown of your score, accuracy, and detailed explanations.</p>
 
         <div class="result-metrics-grid">
           <div class="result-metric-card">
@@ -256,8 +287,11 @@
           </div>
         </div>
 
-        <div style="margin-top: 2rem; display: flex; justify-content: center; gap: 1rem;">
-          <button class="btn btn-primary" onclick="App.showView('lobby')">🔄 Retake / New Assessment</button>
+        <div style="margin-top: 2rem; display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap;">
+          <button class="btn btn-primary" onclick="Quiz.retakeCurrentQuiz()">🔄 Retake This Quiz</button>
+          <button class="btn btn-secondary" onclick="App.showView('history')">📜 View All My Attempts</button>
+          <button class="btn btn-purple" onclick="App.showView('leaderboard')">🏆 View Leaderboard</button>
+          <button class="btn btn-secondary" onclick="App.showView('lobby')">🏠 Back to Lobby</button>
         </div>
       </div>
 
@@ -270,94 +304,305 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 5: ADMIN PANEL ==================== -->
-    <section id="view-admin" class="view-section">
+    <!-- ==================== VIEW 5: STUDENT PROFILE ==================== -->
+    <section id="view-profile" class="view-section">
+      <div style="max-width: 680px; margin: 0 auto;">
+        <div class="card">
+          <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--slate-200);">
+            <div style="width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--purple)); color: var(--white); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: bold;">
+              👤
+            </div>
+            <div>
+              <h2 style="font-size: 1.5rem; color: var(--slate-800);">Student Profile</h2>
+              <p style="color: var(--slate-600); font-size: 0.9rem;">Member Since: <span id="profCreatedAt">Active</span></p>
+            </div>
+          </div>
+
+          <div id="profileAlert"></div>
+
+          <form id="profileForm">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label" for="profName">Full Name</label>
+                <input type="text" id="profName" class="form-input" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="profEmail">Email (Primary ID)</label>
+                <input type="email" id="profEmail" class="form-input" disabled style="background: var(--slate-100);" />
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label" for="profStudentId">Student ID / Roll No.</label>
+                <input type="text" id="profStudentId" class="form-input" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="profRole">Account Role</label>
+                <input type="text" id="profRole" class="form-input" disabled style="background: var(--slate-100);" />
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label" for="profDept">Department / Major</label>
+                <input type="text" id="profDept" class="form-input" placeholder="Computer Science" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="profPhone">Contact Phone</label>
+                <input type="text" id="profPhone" class="form-input" placeholder="+1 (555) 000-0000" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="profBio">Bio / Academic Interests</label>
+              <textarea id="profBio" class="form-textarea" rows="2" placeholder="Tell us about your technical focus..."></textarea>
+            </div>
+
+            <div class="form-group" style="padding-top: 0.5rem; border-top: 1px dashed var(--slate-200);">
+              <label class="form-label" for="profNewPassword">Change Password (Leave blank to keep current)</label>
+              <input type="password" id="profNewPassword" class="form-input" placeholder="Enter new password (optional)" />
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+              <button type="button" class="btn btn-secondary" onclick="App.showView('lobby')">Cancel</button>
+              <button type="submit" class="btn btn-primary">💾 Save Profile Changes</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: ATTEMPT HISTORY ==================== -->
+    <section id="view-history" class="view-section">
       <div class="admin-header-bar">
         <div>
-          <h2>Question Bank & Quiz Administration</h2>
-          <p style="color: var(--slate-600);">Manage quiz questions, test parameters, and monitor student metrics.</p>
+          <h2>📜 My Quiz Attempt History</h2>
+          <p style="color: var(--slate-600);">Track your completed assessments, accuracy percentages, and performance over time.</p>
         </div>
-        <div style="display: flex; gap: 0.75rem;">
-          <button class="btn btn-primary" onclick="Admin.openAddModal()">➕ Add Question</button>
-          <button class="btn btn-secondary" onclick="Admin.resetToDefaults()">🔄 Reset to Defaults</button>
-          <button class="btn btn-purple" onclick="App.showView('lobby')">🎓 Student Mode</button>
-        </div>
+        <button class="btn btn-primary" onclick="App.showView('lobby')">🚀 Take New Quiz</button>
       </div>
 
-      <!-- Admin Stats Summary -->
-      <div class="admin-stats-grid">
-        <div class="info-card">
-          <div class="info-card-icon icon-blue">📚</div>
-          <div class="info-card-text">
-            <h4>Total Questions</h4>
-            <p id="adminStatQuestions">10</p>
-          </div>
-        </div>
-        <div class="info-card">
-          <div class="info-card-icon icon-purple">👥</div>
-          <div class="info-card-text">
-            <h4>Student Attempts</h4>
-            <p id="adminStatAttempts">0</p>
-          </div>
-        </div>
-        <div class="info-card">
-          <div class="info-card-icon icon-green">📊</div>
-          <div class="info-card-text">
-            <h4>Average Score</h4>
-            <p id="adminStatAvgScore">0%</p>
-          </div>
-        </div>
-        <div class="info-card">
-          <div class="info-card-icon icon-orange">🎯</div>
-          <div class="info-card-text">
-            <h4>Pass Rate</h4>
-            <p id="adminStatPassRate">0%</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Admin Search & Filter Controls -->
-      <div style="display: flex; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
-        <input
-          type="text"
-          id="adminSearchInput"
-          class="form-input"
-          style="flex: 1; min-width: 240px;"
-          placeholder="🔍 Search question statements, options, or explanations..."
-          oninput="Admin.filterQuestions(this.value)"
-        />
-        <select id="adminCategoryFilter" class="form-select" style="width: 240px;" onchange="Admin.filterByCategory(this.value)">
-          <option value="All">All Categories (32+ Questions)</option>
-          <option value="DevOps">DevOps & CI/CD</option>
-          <option value="DBMS">Database (DBMS)</option>
-          <option value="Operating Systems">Operating Systems</option>
-          <option value="Computer Networks">Computer Networks</option>
-          <option value="Data Structures">Data Structures</option>
-          <option value="Web Development">Web Development</option>
-        </select>
-      </div>
-
-      <!-- Questions Table -->
       <div class="data-table-container">
         <table class="data-table">
           <thead>
             <tr>
-              <th style="width: 60px;">ID</th>
-              <th>Question</th>
-              <th style="width: 140px;">Category</th>
-              <th style="width: 110px;">Difficulty</th>
-              <th style="width: 220px;">Correct Answer</th>
-              <th style="width: 170px;">Actions</th>
+              <th style="width: 90px;">Attempt</th>
+              <th>Assessment Name & Category</th>
+              <th style="width: 120px;">Score</th>
+              <th style="width: 130px;">Percentage</th>
+              <th style="width: 110px;">Status</th>
+              <th style="width: 160px;">Time Spent</th>
+              <th style="width: 120px;">Action</th>
             </tr>
           </thead>
-          <tbody id="adminQuestionsTbody">
+          <tbody id="historyTableTbody">
             <!-- Dynamic rows -->
           </tbody>
         </table>
       </div>
     </section>
 
+    <!-- ==================== VIEW 7: LEADERBOARD ==================== -->
+    <section id="view-leaderboard" class="view-section">
+      <div class="admin-header-bar">
+        <div>
+          <h2>🏆 Global Student Leaderboard</h2>
+          <p style="color: var(--slate-600);">Top-performing students ranked by score percentage and completion speed.</p>
+        </div>
+        <button class="btn btn-purple" onclick="App.showView('lobby')">⚡ Compete on Leaderboard</button>
+      </div>
+
+      <div class="data-table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 90px;">Rank</th>
+              <th>Student Name</th>
+              <th>Quiz / Topic</th>
+              <th>Score & Accuracy</th>
+              <th>Grade</th>
+              <th>Duration</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardTableTbody">
+            <!-- Dynamic rows -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 8: ENHANCED ADMIN PANEL ==================== -->
+    <section id="view-admin" class="view-section">
+      <div class="admin-header-bar">
+        <div>
+          <h2>Administration & Analytics Dashboard</h2>
+          <p style="color: var(--slate-600);">Manage active quizzes, question banks, view student metrics, and reset defaults.</p>
+        </div>
+        <div style="display: flex; gap: 0.75rem;">
+          <button class="btn btn-secondary" onclick="Admin.resetToDefaults()">🔄 Reset Defaults</button>
+          <button class="btn btn-purple" onclick="App.showView('lobby')">🎓 Student View</button>
+        </div>
+      </div>
+
+      <!-- Admin Tabs -->
+      <div class="auth-tabs" style="max-width: 650px; margin-bottom: 1.5rem;">
+        <button type="button" class="auth-tab-btn admin-tab-btn active" data-admin-tab="stats" onclick="Admin.switchTab('stats')">📊 Overview KPIs</button>
+        <button type="button" class="auth-tab-btn admin-tab-btn" data-admin-tab="quizzes" onclick="Admin.switchTab('quizzes')">🎯 Quizzes Management</button>
+        <button type="button" class="auth-tab-btn admin-tab-btn" data-admin-tab="questions" onclick="Admin.switchTab('questions')">📚 Question Bank</button>
+        <button type="button" class="auth-tab-btn admin-tab-btn" data-admin-tab="attempts" onclick="Admin.switchTab('attempts')">👥 Student Attempts</button>
+      </div>
+
+      <!-- TAB 1: KPI OVERVIEW STATS -->
+      <div id="adminTabStats">
+        <div class="admin-stats-grid">
+          <div class="info-card">
+            <div class="info-card-icon icon-purple">👥</div>
+            <div class="info-card-text">
+              <h4>Registered Students</h4>
+              <p id="adminStatStudents">1</p>
+            </div>
+          </div>
+          <div class="info-card">
+            <div class="info-card-icon icon-orange">🎯</div>
+            <div class="info-card-text">
+              <h4>Configured Quizzes</h4>
+              <p id="adminStatQuizzes">9</p>
+            </div>
+          </div>
+          <div class="info-card">
+            <div class="info-card-icon icon-blue">📚</div>
+            <div class="info-card-text">
+              <h4>Total Questions</h4>
+              <p id="adminStatQuestions">32</p>
+            </div>
+          </div>
+          <div class="info-card">
+            <div class="info-card-icon icon-green">📝</div>
+            <div class="info-card-text">
+              <h4>Quiz Attempts</h4>
+              <p id="adminStatAttempts">0</p>
+            </div>
+          </div>
+          <div class="info-card">
+            <div class="info-card-icon icon-blue">📊</div>
+            <div class="info-card-text">
+              <h4>Average Score</h4>
+              <p id="adminStatAvgScore">0%</p>
+            </div>
+          </div>
+          <div class="info-card">
+            <div class="info-card-icon icon-green">🏆</div>
+            <div class="info-card-text">
+              <h4>Overall Pass Rate</h4>
+              <p id="adminStatPassRate">0%</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: QUIZZES MANAGEMENT -->
+      <div id="adminTabQuizzes" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h3>Configured Quizzes Catalog</h3>
+          <button class="btn btn-primary" onclick="Admin.openAddQuizModal()">➕ Create New Quiz</button>
+        </div>
+
+        <div class="data-table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 100px;">Quiz ID</th>
+                <th>Title & Description</th>
+                <th style="width: 130px;">Category</th>
+                <th style="width: 100px;">Difficulty</th>
+                <th style="width: 140px;">Parameters</th>
+                <th style="width: 100px;">Status</th>
+                <th style="width: 190px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminQuizzesTbody">
+              <!-- Dynamic quiz rows -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: QUESTION BANK MANAGEMENT -->
+      <div id="adminTabQuestions" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h3>Question Bank (32+ Core CS Questions)</h3>
+          <button class="btn btn-primary" onclick="Admin.openAddModal()">➕ Add Question</button>
+        </div>
+
+        <!-- Search & Category Filters -->
+        <div style="display: flex; gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
+          <input
+            type="text"
+            id="adminSearchInput"
+            class="form-input"
+            style="flex: 1; min-width: 240px;"
+            placeholder="🔍 Search question statements, options, or explanations..."
+            oninput="Admin.filterQuestions(this.value)"
+          />
+          <select id="adminCategoryFilter" class="form-select" style="width: 240px;" onchange="Admin.filterByCategory(this.value)">
+            <option value="All">All Categories (32+ Questions)</option>
+            <option value="Java">Java</option>
+            <option value="Python">Python</option>
+            <option value="DBMS">Database (DBMS)</option>
+            <option value="Operating Systems">Operating Systems</option>
+            <option value="Computer Networks">Computer Networks</option>
+            <option value="Data Structures">Data Structures</option>
+            <option value="DevOps">DevOps & CI/CD</option>
+            <option value="Web Development">Web Development</option>
+          </select>
+        </div>
+
+        <div class="data-table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 60px;">ID</th>
+                <th>Question Statement</th>
+                <th style="width: 140px;">Category</th>
+                <th style="width: 110px;">Difficulty</th>
+                <th style="width: 200px;">Correct Answer</th>
+                <th style="width: 150px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminQuestionsTbody">
+              <!-- Dynamic question rows -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 4: STUDENT ATTEMPTS LOG -->
+      <div id="adminTabAttempts" style="display: none;">
+        <h3 style="margin-bottom: 1rem;">Recent Student Assessment Submissions</h3>
+        <div class="data-table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Quiz Topic</th>
+                <th>Score</th>
+                <th>Percentage</th>
+                <th>Result</th>
+                <th>Submitted Date</th>
+              </tr>
+            </thead>
+            <tbody id="adminRecentAttemptsTbody">
+              <!-- Dynamic attempt rows -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
   </main>
+
+  <!-- ==================== MODALS ==================== -->
 
   <!-- Modal: Add / Edit Question -->
   <div id="questionModal" class="modal-overlay">
@@ -403,11 +648,14 @@
           <div class="form-group">
             <label class="form-label" for="qFormCategory">Category</label>
             <select id="qFormCategory" class="form-select">
-              <option value="DevOps">DevOps</option>
-              <option value="JavaScript">JavaScript</option>
+              <option value="Java">Java</option>
+              <option value="Python">Python</option>
               <option value="DBMS">DBMS</option>
+              <option value="Operating Systems">Operating Systems</option>
+              <option value="Computer Networks">Computer Networks</option>
+              <option value="Data Structures">Data Structures</option>
+              <option value="DevOps">DevOps</option>
               <option value="Web Development">Web Development</option>
-              <option value="General">General</option>
             </select>
           </div>
           <div class="form-group">
@@ -428,6 +676,74 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="Admin.closeModal()">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Question</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Create / Edit Quiz -->
+  <div id="quizModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalQuizFormTitle" class="modal-title">Create New Quiz</h3>
+        <button class="modal-close" onclick="Admin.closeQuizModal()">&times;</button>
+      </div>
+
+      <form id="quizForm" onsubmit="Admin.saveQuizForm(event)">
+        <div class="form-group">
+          <label class="form-label" for="quizFormTitle">Quiz Title</label>
+          <input type="text" id="quizFormTitle" class="form-input" placeholder="e.g. Advanced Python Programming" required />
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label" for="quizFormCategory">Category</label>
+            <select id="quizFormCategory" class="form-select">
+              <option value="All">All Categories</option>
+              <option value="Java">Java</option>
+              <option value="Python">Python</option>
+              <option value="DBMS">DBMS</option>
+              <option value="Operating Systems">Operating Systems</option>
+              <option value="Computer Networks">Computer Networks</option>
+              <option value="Data Structures">Data Structures</option>
+              <option value="DevOps">DevOps</option>
+              <option value="Web Development">Web Development</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="quizFormDifficulty">Difficulty Level</label>
+            <select id="quizFormDifficulty" class="form-select">
+              <option value="Easy">Easy</option>
+              <option value="Medium">Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label" for="quizFormDuration">Duration (Minutes)</label>
+            <input type="number" id="quizFormDuration" class="form-input" value="5" min="1" max="60" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="quizFormCount">Number of Questions</label>
+            <input type="number" id="quizFormCount" class="form-input" value="4" min="1" max="50" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="quizFormDesc">Quiz Description</label>
+          <textarea id="quizFormDesc" class="form-textarea" rows="2" placeholder="Short description of what this quiz tests"></textarea>
+        </div>
+
+        <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem;">
+          <input type="checkbox" id="quizFormActive" checked style="width: 18px; height: 18px;" />
+          <label for="quizFormActive" style="font-weight: 600; cursor: pointer;">Quiz is Active & Visible to Students</label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="Admin.closeQuizModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Quiz</button>
         </div>
       </form>
     </div>
@@ -465,7 +781,7 @@
 
   <!-- Footer -->
   <footer class="app-footer">
-    <p>Online Quiz System • Built for DevOps CI/CD & Jenkins Automation Demonstrations</p>
+    <p>Online Quiz System • Multi-Topic Computer Science Assessment & DevOps CI/CD Portal</p>
   </footer>
 
   <!-- Scripts -->

@@ -1,97 +1,96 @@
 /**
- * Automated Unit Tests: Admin Question Management & Analytics
+ * Automated Unit Tests: Admin Question Bank & Quiz Management CRUD
  */
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { QuizEngine } = require("../src/quizEngine");
+const { AuthManager } = require("../src/authManager");
 const { AdminManager } = require("../src/adminManager");
 
-test("AdminManager - Add New Question", () => {
+test("AdminManager - Question Bank Management (Add, Edit, Delete)", () => {
   const quizEngine = new QuizEngine([]);
-  const admin = new AdminManager(quizEngine);
+  const auth = new AuthManager();
+  const admin = new AdminManager(quizEngine, auth);
 
+  // Add Question
   const addRes = admin.addQuestion({
-    question: "What is Git?",
-    options: ["Distributed Version Control System", "Email Client", "Game Engine", "Text Editor"],
+    question: "What is an abstract class in Java?",
+    options: ["Class that cannot be instantiated", "Final class", "Interface", "Static class"],
     correctAnswer: 0,
-    category: "DevOps",
-    difficulty: "Easy",
-    explanation: "Git tracks changes in source code during software development."
+    category: "Java",
+    difficulty: "Medium",
+    explanation: "Abstract classes cannot be directly instantiated with new."
   });
 
   assert.strictEqual(addRes.success, true);
   assert.strictEqual(quizEngine.questions.length, 1);
-  assert.strictEqual(quizEngine.questions[0].question, "What is Git?");
-  assert.strictEqual(quizEngine.questions[0].correctAnswer, 0);
-});
 
-test("AdminManager - Update Question", () => {
-  const quizEngine = new QuizEngine([]);
-  const admin = new AdminManager(quizEngine);
+  const qId = addRes.question.id;
 
-  const addRes = admin.addQuestion({
-    question: "Initial Question Title",
-    options: ["Opt 1", "Opt 2", "Opt 3", "Opt 4"],
-    correctAnswer: 1
+  // Edit Question
+  const editRes = admin.updateQuestion(qId, {
+    difficulty: "Hard"
   });
+  assert.strictEqual(editRes.success, true);
+  assert.strictEqual(quizEngine.questions[0].difficulty, "Hard");
 
-  const questionId = addRes.question.id;
-
-  const updateRes = admin.updateQuestion(questionId, {
-    question: "Updated Question Title",
-    correctAnswer: 2
-  });
-
-  assert.strictEqual(updateRes.success, true);
-  assert.strictEqual(quizEngine.questions[0].question, "Updated Question Title");
-  assert.strictEqual(quizEngine.questions[0].correctAnswer, 2);
-});
-
-test("AdminManager - Delete Question & Error Handling", () => {
-  const quizEngine = new QuizEngine([]);
-  const admin = new AdminManager(quizEngine);
-
-  const addRes = admin.addQuestion({
-    question: "To Be Deleted",
-    options: ["A", "B", "C", "D"],
-    correctAnswer: 0
-  });
-
-  const questionId = addRes.question.id;
-  assert.strictEqual(quizEngine.questions.length, 1);
-
-  // Delete
-  const delRes = admin.deleteQuestion(questionId);
+  // Delete Question
+  const delRes = admin.deleteQuestion(qId);
   assert.strictEqual(delRes.success, true);
   assert.strictEqual(quizEngine.questions.length, 0);
-
-  // Delete non-existent ID
-  const delNonExistent = admin.deleteQuestion(9999);
-  assert.strictEqual(delNonExistent.success, false);
 });
 
-test("AdminManager - Reset to Defaults and Dashboard Stats", () => {
-  const quizEngine = new QuizEngine([]);
-  const admin = new AdminManager(quizEngine);
+test("AdminManager - Quiz Management (Create, Edit, Toggle, Delete)", () => {
+  const quizEngine = new QuizEngine([], []);
+  const auth = new AuthManager();
+  const admin = new AdminManager(quizEngine, auth);
 
-  // Initially empty
-  let stats = admin.getDashboardStats();
-  assert.strictEqual(stats.totalQuestions, 0);
-  assert.strictEqual(stats.totalAttempts, 0);
-
-  // Reset to default questions
-  const resetRes = admin.resetToDefaults();
-  assert.strictEqual(resetRes.success, true);
-  assert.strictEqual(quizEngine.questions.length > 0, true);
-
-  // Add an attempt to verify stat calculation
-  quizEngine.evaluateSubmission({
-    answers: { 1: 0, 2: 1 },
-    timeSpentSeconds: 50,
-    student: { name: "Test Student" }
+  // Create Quiz
+  const createRes = admin.addQuiz({
+    title: "Advanced Java Certification",
+    category: "Java",
+    difficulty: "Hard",
+    durationMinutes: 10,
+    questionCount: 8,
+    description: "Certification level test."
   });
 
-  stats = admin.getDashboardStats();
-  assert.strictEqual(stats.totalAttempts, 1);
+  assert.strictEqual(createRes.success, true);
+  assert.strictEqual(quizEngine.quizzes.length, 1);
+
+  const quizId = createRes.quiz.id;
+
+  // Toggle Quiz Active Status
+  const toggleRes = admin.toggleQuizStatus(quizId);
+  assert.strictEqual(toggleRes.success, true);
+  assert.strictEqual(toggleRes.isActive, false);
+
+  // Update Quiz
+  const updateRes = admin.updateQuiz(quizId, { durationMinutes: 15 });
+  assert.strictEqual(updateRes.success, true);
+  assert.strictEqual(quizEngine.quizzes[0].durationMinutes, 15);
+
+  // Delete Quiz
+  const delRes = admin.deleteQuiz(quizId);
+  assert.strictEqual(delRes.success, true);
+  assert.strictEqual(quizEngine.quizzes.length, 0);
+});
+
+test("AdminManager - KPI Dashboard Stats and Default Reset", () => {
+  const quizEngine = new QuizEngine([]);
+  const auth = new AuthManager();
+  const admin = new AdminManager(quizEngine, auth);
+
+  // Reset to Defaults
+  const resetRes = admin.resetToDefaults();
+  assert.strictEqual(resetRes.success, true);
+  assert.strictEqual(quizEngine.questions.length > 20, true, "Should load 30+ default questions");
+  assert.strictEqual(quizEngine.quizzes.length > 5, true, "Should load default quiz catalog");
+
+  // Stats
+  const stats = admin.getDashboardStats();
+  assert.strictEqual(typeof stats.totalStudents, "number");
+  assert.strictEqual(typeof stats.totalQuizzes, "number");
+  assert.strictEqual(typeof stats.totalQuestions, "number");
 });

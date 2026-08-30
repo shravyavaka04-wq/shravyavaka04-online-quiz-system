@@ -1,13 +1,16 @@
 /**
- * Admin Management Module: Question CRUD and Quiz Analytics
+ * Admin Management Module: Quiz CRUD, Question Bank CRUD, and Analytics
  */
 
-const { DEFAULT_QUESTIONS } = require("./defaultQuestions");
+const { DEFAULT_QUESTIONS, DEFAULT_QUIZZES } = require("./defaultQuestions");
 
 class AdminManager {
-  constructor(quizEngine) {
+  constructor(quizEngine, authManager = null) {
     this.quizEngine = quizEngine;
+    this.authManager = authManager;
   }
+
+  // ==================== QUESTION MANAGEMENT ====================
 
   validateQuestionData(data) {
     const errors = [];
@@ -130,20 +133,103 @@ class AdminManager {
     };
   }
 
-  resetToDefaults() {
-    this.quizEngine.initializeQuestions(DEFAULT_QUESTIONS);
+  // ==================== QUIZ MANAGEMENT ====================
+
+  addQuiz(quizData) {
+    if (!quizData.title || quizData.title.trim().length < 3) {
+      return { success: false, error: "Quiz title must be at least 3 characters." };
+    }
+
+    const newQuiz = {
+      id: `quiz-${Date.now().toString(36)}`,
+      title: quizData.title.trim(),
+      category: quizData.category || "All",
+      difficulty: quizData.difficulty || "Medium",
+      durationMinutes: Number(quizData.durationMinutes) || 5,
+      questionCount: Number(quizData.questionCount) || 5,
+      isActive: quizData.isActive !== false,
+      description: quizData.description ? quizData.description.trim() : `Assessment covering ${quizData.category || "Computer Science"}.`
+    };
+
+    this.quizEngine.quizzes.push(newQuiz);
+
     return {
       success: true,
-      message: `Question bank reset to ${DEFAULT_QUESTIONS.length} default questions.`,
-      count: this.quizEngine.questions.length
+      message: "Quiz created successfully!",
+      quiz: newQuiz
+    };
+  }
+
+  updateQuiz(id, quizData) {
+    const index = this.quizEngine.quizzes.findIndex(q => q.id === id);
+    if (index === -1) {
+      return { success: false, error: "Quiz not found." };
+    }
+
+    const current = this.quizEngine.quizzes[index];
+    const updated = {
+      ...current,
+      ...quizData,
+      title: quizData.title ? quizData.title.trim() : current.title,
+      durationMinutes: quizData.durationMinutes !== undefined ? Number(quizData.durationMinutes) : current.durationMinutes,
+      questionCount: quizData.questionCount !== undefined ? Number(quizData.questionCount) : current.questionCount,
+      isActive: quizData.isActive !== undefined ? Boolean(quizData.isActive) : current.isActive
+    };
+
+    this.quizEngine.quizzes[index] = updated;
+
+    return {
+      success: true,
+      message: "Quiz updated successfully!",
+      quiz: updated
+    };
+  }
+
+  toggleQuizStatus(id) {
+    const quiz = this.quizEngine.quizzes.find(q => q.id === id);
+    if (!quiz) {
+      return { success: false, error: "Quiz not found." };
+    }
+
+    quiz.isActive = !quiz.isActive;
+    return {
+      success: true,
+      message: `Quiz "${quiz.title}" is now ${quiz.isActive ? "Active" : "Inactive"}.`,
+      isActive: quiz.isActive
+    };
+  }
+
+  deleteQuiz(id) {
+    const initialLen = this.quizEngine.quizzes.length;
+    this.quizEngine.quizzes = this.quizEngine.quizzes.filter(q => q.id !== id);
+
+    if (this.quizEngine.quizzes.length === initialLen) {
+      return { success: false, error: "Quiz not found." };
+    }
+
+    return { success: true, message: "Quiz deleted successfully." };
+  }
+
+  // ==================== DASHBOARD STATS & RESET ====================
+
+  resetToDefaults() {
+    this.quizEngine.initializeData(DEFAULT_QUESTIONS, DEFAULT_QUIZZES);
+    return {
+      success: true,
+      message: `Restored ${DEFAULT_QUESTIONS.length} questions and ${DEFAULT_QUIZZES.length} quizzes.`,
+      questionCount: this.quizEngine.questions.length,
+      quizCount: this.quizEngine.quizzes.length
     };
   }
 
   getDashboardStats() {
     const questions = this.quizEngine.questions;
     const attempts = this.quizEngine.attempts;
+    const quizzes = this.quizEngine.quizzes;
+    const totalStudents = this.authManager ? this.authManager.getStudentCount() : 1;
 
     const totalQuestions = questions.length;
+    const totalQuizzes = quizzes.length;
     const totalAttempts = attempts.length;
     
     let averageScore = 0;
@@ -161,12 +247,14 @@ class AdminManager {
     });
 
     return {
+      totalStudents,
+      totalQuizzes,
       totalQuestions,
       totalAttempts,
       averageScore,
       passRate: totalAttempts > 0 ? Number(((passCount / totalAttempts) * 100).toFixed(1)) : 0,
       categoryBreakdown,
-      recentAttempts: attempts.slice(0, 5)
+      recentAttempts: attempts.slice(0, 8)
     };
   }
 }

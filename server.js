@@ -12,7 +12,7 @@ const { AdminManager } = require("./src/adminManager");
 
 const authManager = new AuthManager();
 const quizEngine = new QuizEngine();
-const adminManager = new AdminManager(quizEngine);
+const adminManager = new AdminManager(quizEngine, authManager);
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -49,7 +49,7 @@ function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization"
   });
   res.end(JSON.stringify(data));
@@ -65,7 +65,7 @@ function serveStaticFile(req, res, filePath) {
 
   fs.stat(resolvedPath, (err, stats) => {
     if (err || !stats.isFile()) {
-      // Fallback to index.html for SPA routes
+      // Fallback to index.html for SPA routing
       const indexPath = path.join(PUBLIC_DIR, "index.html");
       fs.readFile(indexPath, (readErr, content) => {
         if (readErr) {
@@ -93,11 +93,11 @@ function serveStaticFile(req, res, filePath) {
 }
 
 const server = http.createServer(async (req, res) => {
-  // CORS Preflight
+  // Handle CORS Preflight
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization"
     });
     return res.end();
@@ -108,16 +108,20 @@ const server = http.createServer(async (req, res) => {
   const method = req.method;
 
   try {
-    // Health Check
+    // ==================== 1. HEALTH CHECK API ====================
     if (pathname === "/api/health" && method === "GET") {
       return sendJson(res, 200, {
         status: "ok",
         uptime: process.uptime(),
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        version: "1.0.0",
+        totalQuestions: quizEngine.questions.length,
+        totalQuizzes: quizEngine.quizzes.length,
+        totalAttempts: quizEngine.attempts.length
       });
     }
 
-    // Auth Routes
+    // ==================== 2. AUTH & PROFILE ROUTES ====================
     if (pathname === "/api/auth/register" && method === "POST") {
       const body = await parseJsonBody(req);
       const result = authManager.register(body);
@@ -130,14 +134,50 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, result.success ? 200 : 401, result);
     }
 
-    // Quiz Routes
+    if (pathname === "/api/auth/profile" && method === "GET") {
+      const email = parsedUrl.searchParams.get("email");
+      const profile = authManager.getProfile(email);
+      if (!profile) {
+        return sendJson(res, 404, { success: false, error: "User not found" });
+      }
+      return sendJson(res, 200, { success: true, profile });
+    }
+
+    if (pathname === "/api/auth/profile" && method === "PUT") {
+      const body = await parseJsonBody(req);
+      const result = authManager.updateProfile(body.email, body);
+      return sendJson(res, result.success ? 200 : 400, result);
+    }
+
+    // ==================== 3. QUIZ & TEST ROUTES ====================
+    if (pathname === "/api/quiz/quizzes" && method === "GET") {
+      const quizzes = quizEngine.getAllQuizzes().filter(q => q.isActive !== false);
+      return sendJson(res, 200, {
+        success: true,
+        count: quizzes.length,
+        quizzes
+      });
+    }
+
     if (pathname === "/api/quiz/questions" && method === "GET") {
       const category = parsedUrl.searchParams.get("category");
+      const difficulty = parsedUrl.searchParams.get("difficulty");
       const search = parsedUrl.searchParams.get("search") || "";
       const limit = parsedUrl.searchParams.get("limit") ? Number(parsedUrl.searchParams.get("limit")) : null;
-      const shuffle = parsedUrl.searchParams.get("shuffle") === "true";
-      const questions = quizEngine.getStudentQuestions({ category, limit, shuffle, search });
-      const durationSeconds = Math.max(120, questions.length * 60); // 1 minute per question or min 2 mins
+      const shuffle = parsedUrl.searchParams.get("shuffle") !== "false";
+      const shuffleOptions = parsedUrl.searchParams.get("shuffleOptions") !== "false";
+
+      const questions = quizEngine.getStudentQuestions({
+        category,
+        difficulty,
+        limit,
+        shuffle,
+        shuffleOptions,
+        search
+      });
+
+      const durationSeconds = Math.max(120, questions.length * 60); // 1 min per question or min 2 mins
+
       return sendJson(res, 200, {
         success: true,
         count: questions.length,
@@ -155,15 +195,35 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (pathname === "/api/quiz/history" && method === "GET") {
+      const email = parsedUrl.searchParams.get("email");
+      const attempts = quizEngine.getStudentAttempts(email);
+      return sendJson(res, 200, {
+        success: true,
+        count: attempts.length,
+        attempts
+      });
+    }
+
     if (pathname === "/api/quiz/leaderboard" && method === "GET") {
-      const leaderboard = quizEngine.getLeaderboard(10);
+      const limit = parsedUrl.searchParams.get("limit") ? Number(parsedUrl.searchParams.get("limit")) : 10;
+      const leaderboard = quizEngine.getLeaderboard(limit);
       return sendJson(res, 200, {
         success: true,
         leaderboard
       });
     }
 
-    // Admin Routes
+    // ==================== 4. ADMIN MANAGEMENT ROUTES ====================
+    if (pathname === "/api/admin/stats" && method === "GET") {
+      const stats = adminManager.getDashboardStats();
+      return sendJson(res, 200, {
+        success: true,
+        stats
+      });
+    }
+
+    // Admin Question CRUD
     if (pathname === "/api/admin/questions" && method === "GET") {
       const questions = quizEngine.getAllQuestions();
       return sendJson(res, 200, {
@@ -192,12 +252,39 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, result.success ? 200 : 404, result);
     }
 
-    if (pathname === "/api/admin/stats" && method === "GET") {
-      const stats = adminManager.getDashboardStats();
+    // Admin Quiz CRUD
+    if (pathname === "/api/admin/quizzes" && method === "GET") {
+      const quizzes = quizEngine.getAllQuizzes();
       return sendJson(res, 200, {
         success: true,
-        stats
+        count: quizzes.length,
+        quizzes
       });
+    }
+
+    if (pathname === "/api/admin/quizzes" && method === "POST") {
+      const body = await parseJsonBody(req);
+      const result = adminManager.addQuiz(body);
+      return sendJson(res, result.success ? 201 : 400, result);
+    }
+
+    if (pathname.startsWith("/api/admin/quizzes/") && method === "PUT") {
+      const id = pathname.replace("/api/admin/quizzes/", "");
+      const body = await parseJsonBody(req);
+      const result = adminManager.updateQuiz(id, body);
+      return sendJson(res, result.success ? 200 : 400, result);
+    }
+
+    if (pathname.startsWith("/api/admin/quizzes/") && pathname.endsWith("/toggle") && method === "PATCH") {
+      const id = pathname.replace("/api/admin/quizzes/", "").replace("/toggle", "");
+      const result = adminManager.toggleQuizStatus(id);
+      return sendJson(res, result.success ? 200 : 404, result);
+    }
+
+    if (pathname.startsWith("/api/admin/quizzes/") && method === "DELETE") {
+      const id = pathname.replace("/api/admin/quizzes/", "");
+      const result = adminManager.deleteQuiz(id);
+      return sendJson(res, result.success ? 200 : 404, result);
     }
 
     if (pathname === "/api/admin/reset" && method === "POST") {
@@ -205,7 +292,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, result);
     }
 
-    // Static Assets
+    // ==================== 5. STATIC ASSETS ====================
     if (!pathname.startsWith("/api/")) {
       return serveStaticFile(req, res, pathname);
     }

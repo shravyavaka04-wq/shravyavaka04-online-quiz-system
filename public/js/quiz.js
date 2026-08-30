@@ -1,65 +1,105 @@
 /**
- * Client-side Quiz Engine, Live Timer, and Result Renderer
+ * Client-side Quiz Engine, Live Timer, Option Shuffling, Auto-Submit, and Result Renderer
  */
 
 const Quiz = {
   questions: [],
   currentIndex: 0,
   answers: {},
+  optionMappings: {},
   reviewFlags: new Set(),
-  totalDuration: 300, // 5 minutes
+  totalDuration: 300, // 5 minutes default
   timeRemaining: 300,
   timerInterval: null,
   isSubmitted: false,
   lastResult: null,
+  activeQuizTitle: "Computer Science Assessment",
+  activeCategory: "All",
+  activeDifficulty: "All",
 
-  async loadQuestions(category = "All") {
+  async loadQuestions(category = "All", difficulty = "All", customQuiz = null) {
+    this.activeCategory = category || "All";
+    this.activeDifficulty = difficulty || "All";
+
+    if (customQuiz) {
+      this.activeQuizTitle = customQuiz.title;
+      this.activeCategory = customQuiz.category || "All";
+      this.activeDifficulty = customQuiz.difficulty || "All";
+    } else {
+      this.activeQuizTitle = category === "All" ? "Comprehensive CS Assessment" : `${category} Assessment`;
+    }
+
     try {
-      const url = category && category !== "All"
-        ? `/api/quiz/questions?category=${encodeURIComponent(category)}`
-        : "/api/quiz/questions";
+      const params = new URLSearchParams();
+      if (this.activeCategory && this.activeCategory !== "All") params.append("category", this.activeCategory);
+      if (this.activeDifficulty && this.activeDifficulty !== "All") params.append("difficulty", this.activeDifficulty);
+      params.append("shuffle", "true");
+      params.append("shuffleOptions", "true");
 
-      const res = await fetch(url);
+      const res = await fetch(`/api/quiz/questions?${params.toString()}`);
       const data = await res.json();
       if (data.success && data.questions) {
         this.questions = data.questions;
-        this.totalDuration = data.durationSeconds || 300;
+        this.totalDuration = data.durationSeconds || Math.max(120, this.questions.length * 60);
+
+        // Store option mappings for auto-scoring
+        this.optionMappings = {};
+        this.questions.forEach(q => {
+          if (q.optionMapping) {
+            this.optionMappings[q.id] = q.optionMapping;
+          }
+        });
       }
     } catch (err) {
-      console.warn("Using offline sample questions:", err);
+      console.warn("Using offline fallback questions:", err);
       this.questions = [
         {
           id: 1,
-          question: "What is the primary role of Jenkins in a DevOps CI/CD pipeline?",
-          options: ["Continuous Integration & Continuous Delivery Automation", "Relational Database Management", "Video Streaming Service", "Static Web Hosting"],
-          category: "DevOps",
+          question: "Which of the following is NOT a feature of the Java programming language?",
+          options: ["Platform Independence", "Automatic Garbage Collection", "Explicit Pointer Arithmetic", "Object-Oriented Architecture"],
+          optionMapping: [0, 1, 2, 3],
+          category: "Java",
           difficulty: "Easy"
         },
         {
-          id: 2,
-          question: "Which file defines a declarative pipeline workflow in Jenkins?",
-          options: ["Dockerfile", "Jenkinsfile", "docker-compose.yml", "package.json"],
-          category: "DevOps",
+          id: 5,
+          question: "In Python, which of the following data types is IMMUTABLE?",
+          options: ["List", "Dictionary", "Tuple", "Set"],
+          optionMapping: [0, 1, 2, 3],
+          category: "Python",
           difficulty: "Easy"
         },
         {
-          id: 3,
-          question: "In JavaScript, what will `typeof NaN` evaluate to?",
-          options: ["\"undefined\"", "\"null\"", "\"number\"", "\"NaN\""],
-          category: "JavaScript",
-          difficulty: "Medium"
+          id: 9,
+          question: "What does ACID stand for in Database Management Systems (DBMS)?",
+          options: ["Atomicity, Consistency, Isolation, Durability", "Automated, Concurrent, Indexed, Distributed", "Access, Control, Integrity, Data", "Array, Collection, Iteration, Deletion"],
+          optionMapping: [0, 1, 2, 3],
+          category: "DBMS",
+          difficulty: "Easy"
+        },
+        {
+          id: 25,
+          question: "What is the primary role of Jenkins in a modern software engineering pipeline?",
+          options: ["Continuous Integration and Continuous Delivery Automation", "Managing Relational Databases", "Graphic Design", "Static Web Hosting"],
+          optionMapping: [0, 1, 2, 3],
+          category: "DevOps",
+          difficulty: "Easy"
         }
       ];
-      this.totalDuration = 300;
+      this.totalDuration = 240;
     }
   },
 
-  start(category = "All") {
+  start(category = "All", difficulty = "All") {
     this.answers = {};
     this.reviewFlags.clear();
     this.currentIndex = 0;
     this.timeRemaining = this.totalDuration;
     this.isSubmitted = false;
+
+    // Set Header titles
+    const titleElem = document.getElementById("activeQuizHeaderTitle");
+    if (titleElem) titleElem.innerText = this.activeQuizTitle;
 
     this.renderQuestion();
     this.renderPalette();
@@ -74,10 +114,11 @@ const Quiz = {
       this.timeRemaining--;
       this.updateTimerDisplay();
 
+      // Feature 5: Auto-submit on 00:00 timer expiry
       if (this.timeRemaining <= 0) {
         clearInterval(this.timerInterval);
         this.timerInterval = null;
-        alert("⏰ Time is up! Your quiz is being submitted automatically.");
+        alert("⏰ Time is up! Your answers have been saved and your quiz is being submitted automatically.");
         this.submit(true);
       }
     }, 1000);
@@ -110,27 +151,31 @@ const Quiz = {
   },
 
   renderQuestion() {
-    if (!this.questions || this.questions.length === 0) return;
+    if (!this.questions || this.questions.length === 0) {
+      const qText = document.getElementById("quizQuestionText");
+      if (qText) qText.innerText = "No questions found for the selected topic/difficulty.";
+      return;
+    }
+
     const q = this.questions[this.currentIndex];
 
-    // Update Counter & Category
+    // Counter & Badges
     const qCounter = document.getElementById("quizQuestionCounter");
     if (qCounter) qCounter.innerText = `Question ${this.currentIndex + 1} of ${this.questions.length}`;
 
     const qBadge = document.getElementById("quizCategoryBadge");
     if (qBadge) qBadge.innerText = `${q.category || "General"} • ${q.difficulty || "Medium"}`;
 
-    // Update Question Text
+    // Question Text
     const qText = document.getElementById("quizQuestionText");
     if (qText) qText.innerText = q.question;
 
-    // Render Options
+    // Render Options with Randomized Labels
     const optionsContainer = document.getElementById("quizOptionsList");
     if (optionsContainer) {
       optionsContainer.innerHTML = "";
       const selectedIndex = this.answers[q.id];
-
-      const optionLabels = ["A", "B", "C", "D", "E", "F"];
+      const optionLetters = ["A", "B", "C", "D", "E", "F"];
 
       q.options.forEach((optText, idx) => {
         const isSelected = selectedIndex === idx;
@@ -139,21 +184,21 @@ const Quiz = {
         optDiv.onclick = () => this.selectOption(q.id, idx);
 
         optDiv.innerHTML = `
-          <div class="option-label">${optionLabels[idx] || idx + 1}</div>
+          <div class="option-label">${optionLetters[idx] || idx + 1}</div>
           <div class="option-text">${optText}</div>
         `;
         optionsContainer.appendChild(optDiv);
       });
     }
 
-    // Update Navigation Buttons
+    // Navigation Buttons
     const btnPrev = document.getElementById("btnQuizPrev");
     const btnNext = document.getElementById("btnQuizNext");
     const btnReview = document.getElementById("btnQuizReview");
 
     if (btnPrev) btnPrev.disabled = this.currentIndex === 0;
     if (btnNext) {
-      btnNext.innerText = this.currentIndex === this.questions.length - 1 ? "Review & Finish" : "Next Question →";
+      btnNext.innerText = this.currentIndex === this.questions.length - 1 ? "Review & Finish ✓" : "Next Question →";
     }
 
     if (btnReview) {
@@ -194,7 +239,6 @@ const Quiz = {
       this.currentIndex++;
       this.renderQuestion();
     } else {
-      // Prompt submit modal
       App.showSubmitConfirmation();
     }
   },
@@ -266,9 +310,12 @@ const Quiz = {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           answers: this.answers,
+          optionMappings: this.optionMappings,
           timeSpentSeconds,
           student,
-          questionIds
+          questionIds,
+          quizTitle: this.activeQuizTitle,
+          category: this.activeCategory
         })
       });
 
@@ -283,12 +330,12 @@ const Quiz = {
       console.warn("Submitting offline calculation fallback:", err);
     }
 
-    // Client fallback calculation if server was offline
+    // Offline client calculation fallback
     const totalQuestions = this.questions.length;
     let correctCount = 0;
     const questionReview = this.questions.map(q => {
       const selectedIndex = this.answers[q.id];
-      const isCorrect = selectedIndex === 0; // Mock correct answer for demo
+      const isCorrect = selectedIndex === 0;
       if (isCorrect) correctCount++;
 
       return {
@@ -299,12 +346,15 @@ const Quiz = {
         correctAnswerIndex: 0,
         isCorrect,
         isAttempted: selectedIndex !== undefined,
-        explanation: "Automatic scoring calculation completed."
+        explanation: "Automatic evaluation complete."
       };
     });
 
     const percentage = Number(((correctCount / totalQuestions) * 100).toFixed(1));
     const fallbackResult = {
+      attemptId: `att_${Date.now()}`,
+      quizTitle: this.activeQuizTitle,
+      category: this.activeCategory,
       summary: {
         totalQuestions,
         correctCount,
@@ -330,7 +380,7 @@ const Quiz = {
   renderResult(result) {
     const s = result.summary;
 
-    // Score Circle Percentage
+    // Circular Gauge
     const circle = document.getElementById("resultScoreCircle");
     const circleVal = document.getElementById("resultPercentageVal");
     if (circle && circleVal) {
@@ -338,25 +388,30 @@ const Quiz = {
       circleVal.innerText = `${s.percentage}%`;
     }
 
-    // Result Badge
+    // Status Badge & Title
     const badge = document.getElementById("resultStatusBadge");
     if (badge) {
       badge.innerText = `${s.badgeText} (Grade: ${s.grade})`;
       badge.className = `result-status-badge badge-${s.badgeColor}`;
     }
 
-    // Metrics Cards
+    const titleElem = document.getElementById("resultQuizTitleText");
+    if (titleElem) {
+      titleElem.innerText = result.quizTitle || `${result.category || "Quiz"} Assessment`;
+    }
+
+    // Performance Metrics
     document.getElementById("resScore").innerText = `${s.score} / ${s.maxScore}`;
     document.getElementById("resCorrect").innerText = s.correctCount;
     document.getElementById("resWrong").innerText = s.wrongCount;
     document.getElementById("resUnanswered").innerText = s.unattemptedCount;
     document.getElementById("resTime").innerText = s.timeSpentFormatted;
 
-    // Render Detailed Question Review
+    // Detailed Question Breakdown Review
     const reviewList = document.getElementById("resultReviewList");
     if (reviewList && result.questionReview) {
       reviewList.innerHTML = "";
-      const optionLabels = ["A", "B", "C", "D", "E", "F"];
+      const optionLetters = ["A", "B", "C", "D", "E", "F"];
 
       result.questionReview.forEach((item, idx) => {
         const itemDiv = document.createElement("div");
@@ -377,7 +432,7 @@ const Quiz = {
 
           optionsHtml += `
             <div class="${optClass}">
-              <strong>${optionLabels[oIdx]}:</strong> ${optText} ${icon}
+              <strong>${optionLetters[oIdx]}:</strong> ${optText} ${icon}
             </div>
           `;
         });
@@ -385,7 +440,7 @@ const Quiz = {
         itemDiv.innerHTML = `
           <div class="review-q-title">
             <strong>Q${idx + 1}.</strong> ${item.question}
-            <span style="font-size: 0.85rem; margin-left: 0.5rem; color: ${item.isCorrect ? "var(--success)" : "var(--danger)"};">
+            <span style="font-size: 0.85rem; margin-left: 0.5rem; color: ${item.isCorrect ? "var(--success)" : "var(--danger)"}; font-weight: 700;">
               ${item.isCorrect ? "✓ Correct (+1)" : item.isAttempted ? "✗ Incorrect (0)" : "— Unattempted (0)"}
             </span>
           </div>
@@ -393,12 +448,18 @@ const Quiz = {
             ${optionsHtml}
           </div>
           <div class="review-explanation">
-            💡 <strong>Explanation:</strong> ${item.explanation || "Standard question concept."}
+            💡 <strong>Explanation:</strong> ${item.explanation || "Core computer science concept."}
           </div>
         `;
         reviewList.appendChild(itemDiv);
       });
     }
+  },
+
+  async retakeCurrentQuiz() {
+    await this.loadQuestions(this.activeCategory, this.activeDifficulty);
+    App.showView("quiz");
+    this.start(this.activeCategory, this.activeDifficulty);
   }
 };
 
